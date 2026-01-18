@@ -1,9 +1,8 @@
 import sqlite3
 import generate_terminal_positions_light as g
 import time
-from doctest import UnexpectedException
 
-DB_NAME = "/Users/sin/Documents/Projects/gobblet_gobblers/gobblet_z2.db"
+DB_NAME = "/Users/sin/Documents/Projects/gobblet_gobblers/goblet/gobblet_z2.db"
 RADIX = 1423
 
 
@@ -48,7 +47,7 @@ def main():
 
     conn=sqlite3.connect(DB_NAME)
     if conn == None :
-        raise UnexpectedException("couldn't connect to db.")
+        raise Exception("couldn't connect to db.")
     cur=conn.cursor()
 
     cur.executescript("""
@@ -66,6 +65,7 @@ def main():
     );
     """)
 
+    started = time.time()
     for canon in range(RADIX**3):
         a_idx, b_idx, c_idx = g.unpack_full_index(canon, RADIX)
         a=g._single_size_states[a_idx]
@@ -94,9 +94,9 @@ def main():
                 (canon,player,cnt)
             )
 
-        elapsed = time.time()
-        if canon%1000000==0:
-            print("processed",canon, "elapsed {elapsed:.1f}s")
+        elapsed = time.time() - started
+        if canon % 1000000 == 0 :
+            print(f"processed {canon}, elapsed {elapsed:.1f}s")
 
     conn.commit()
     conn.close()

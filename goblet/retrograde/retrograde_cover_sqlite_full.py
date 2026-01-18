@@ -3,7 +3,7 @@ from collections import deque
 import generate_terminal_positions_light as g
 
 DB = "retrograde.sqlite"
-TERM_DB = "gobblet_z.db"
+TERM_DB = "/Users/sin/Documents/Projects/gobblet_gobblers/goblet/gobblet_z2.db"
 RADIX = g.RADIX_FULL
 
 
