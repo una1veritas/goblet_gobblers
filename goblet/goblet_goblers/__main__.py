@@ -149,7 +149,7 @@ class GobletGobblersBoard:
                 return 2
         return 0
     
-
+    
 def search(ggboard):
     path = deque()
     path.append( (ggboard, None) )
@@ -164,11 +164,11 @@ def search(ggboard):
             if not newboard.place(r, c, sz) :
                 continue
             if newboard.winner() > 0 :
-                print(f'{newboard.board.hex()},{newboard.winner()},{newboard.moves()}\n{newboard}')
+                print(f'{newboard.board.hex()},{newboard.winner()},{newboard.moves()}') #\n{newboard}')
                 #print(f'winner {newboard.winner()} moves {newboard.moves()}\n{newboard}')
                 #if newboard.moves() > moves :
                 settled += 1
-                if settled % 10000 == 0 :
+                if settled % 100000 == 0 :
                     sys.stderr.write(f'winner {newboard.winner()} moves {newboard.moves()}\n{newboard}')
                 continue
             else:
