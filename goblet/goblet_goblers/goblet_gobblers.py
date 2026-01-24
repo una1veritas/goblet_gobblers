@@ -3,57 +3,166 @@ Created on 2026/01/23
 
 @author: sin
 '''
+import sys
+from collections import deque
+from itertools import product
 
-class Board:
+class bitarray:
+    UWIDTH = 6
+    UMASK = (1 << (UWIDTH - 1)) - 1
     
     def __init__(self):
-        self.board = [0 for _ in range(9)]
-        self.next_turn = 0 #blue
+        self.bits = 0
+    
+    def __len__(self):
+        val = self.bits
+        counter = 0
+        while val > 0 :
+            val >>= self.UWIDTH
+            counter += 1
+        return counter
+    
+    def __getitem__(self, index):
+        # supports single index or slice automatically because self._data does
+        return self.UMASK & (self.bits >> (self.UWIDTH * index))
+    
+    def set(self, ix, val):
+        val &= self.UMASK
+        self.bits &= ~(self.UMASK << (self.UWIDTH * ix))
+        self.bits |= (val << (self.UWIDTH * ix))
+        
+    def __setitem__(self, index, value):
+        # validate values before storing
+        if isinstance(index, slice):
+            # allow assigning an iterable of ints for slices
+            if not all(isinstance(x, int) for x in value):
+                raise ValueError("slice assignment requires integers")
+            self.set(index, value)
+        else:
+            if not isinstance(value, int):
+                raise ValueError("only integers allowed")
+            self.set(index, value)
+    
+    def __repr__(self):
+        return 'bitarray(' + str(self)
+    
+    def __bin__(self):
+        return bin(self.bits)
     
     def __str__(self):
-        out = 'Board(\n'
-        for r in range(0,5):
-            if r % 2 == 1 :
-                out += '-+-+-'
-            else:
-                out += ''.join([str(' sml SML'[self.top_goblet(r//2, c//2)[1]* 4 + self.top_goblet(r//2, c//2)[0]]) if c % 2 == 0 else '|' for c in range(0,5)])
+        return str(tuple([self[i] for i in range(len(self))]))
+
+
+
+class GobletGobblersBoard:
+    
+    def __init__(self, board = None):
+        if board == None :
+            self.board = [0 for _ in range(9)]
+            self.next_turn = 0 #blue
+            self.blue = [2, 2, 2]
+            self.orange = [2, 2, 2]
+            self.moves_count = 0
+        elif isinstance(board, GobletGobblersBoard) :
+            self.board = [e for e in board.board]
+            self.next_turn = board.next_turn
+            self.blue = [e for e in board.blue]
+            self.orange = [e for e in board.orange]
+            self.moves_count = board.moves_count
+        else:
+            raise ValueError(f'{board} is not allowed as initializer ({type(board)})')
+        return
+    
+    def __str__(self):
+        out = ''
+        for r in range(3):
+            out += ''.join([self.cell_view(r, c) for c in range(3)])
             out += '\n'
-        out += '\n)\n'
         return out
     
-    def top_goblet(self, r, c):
-        g = self.board[r*3 + c]
-        sz = 0
-        player = 0
-        while True :
-            if (g & 1) != 0 :
-                player = 0
-                sz += 1
-            elif (g & 2) != 0 :
-                player = 1
-                sz += 1
-            else:
-                break
-            g >>= 2
-        return (sz, player)
+    def __repr__(self):
+        out = 'GobletGobblersBoard(\'n'
+        out += self.__str__()
+        out += '\')\n'
+        return out
     
+    def moves(self):
+        return self.moves_count
+    
+    def player_in_turn(self):
+        if self.next_turn == 0 :
+            return 'blue'
+        else:
+            return 'orange'
+    
+    def cell_view(self, r, c):
+        bp = self.cell_top(r * 3 + c)
+        return '_.˚xoXO'[bp]
+    
+    def cell_top(self, ix):
+        p = self.board[ix]
+        b = 0x20
+        for bpos in range(6,0,-1):
+            if (p & b) != 0 :
+                return bpos
+            b >>= 1
+        return 0
+        
     def place(self, r, c, size):
         if ( self.board[r*3+c] >> ((size - 1) * 2) ) > 0 :
-            raise ValueError('incorrect placement.')
-        if self.next_turn == 0 :
+            return False #raise ValueError('incorrect placement.')
+        if self.next_turn == 0 and self.blue[size - 1] > 0 :
             self.board[r*3+c] |= 1 << ((size - 1) * 2)
             self.next_turn = 1
-        else:
+            self.blue[size - 1] -= 1
+            self.moves_count += 1
+            return True
+        elif self.next_turn == 1 and self.orange[size - 1] > 0 :
             self.board[r*3+c] |= 1 << ((size - 1) * 2 + 1)
             self.next_turn = 0
-        
-if __name__ == '__main__':
-    ggboard = Board()
-    print(ggboard)
-    ggboard.place(0, 1, 1)
-    print(ggboard)
-    ggboard.place(0, 1, 2)
-    print(ggboard)
-    ggboard.place(1, 1, 1)
-    print(ggboard)
+            self.orange[size - 1] -= 1
+            self.moves_count += 1
+            return True
+        return False
     
+    def winner(self):
+        for s in ((0, 1, 2), (3, 4, 5),(6, 7, 8),(0, 3, 6),(1, 4, 7),(2, 5, 8),(0, 4, 8),(2, 4, 6)) :
+            if all([self.cell_top(ix) % 2 == 1 for ix in s]) :
+                #print([self.cell_top(ix) % 2 for ix in s])
+                return 1
+            elif all([ self.cell_top(ix) > 0 and (self.cell_top(ix) % 2 == 0) for ix in s]) :
+                return 2
+        return 0
+    
+
+def search(ggboard):
+    path = deque()
+    path.append( (ggboard, None) )
+    lastmove = None
+    settled = 0
+    while len(path) > 0 :
+        board = path[-1][0]
+        for r, c, sz in product(range(3), range(3), range(1, 4)) : 
+            if lastmove != None and lastmove >= (r, c, sz) :
+                continue
+            newboard = GobletGobblersBoard(board)
+            if not newboard.place(r, c, sz) :
+                continue
+            if newboard.winner() > 0 :
+                print(f'winner {newboard.winner()} moves {newboard.moves()}\n{newboard}')
+                #if newboard.moves() > moves :
+                settled += 1
+                if settled % 10000 == 0 :
+                    sys.stderr.write(f'winner {newboard.winner()} moves {newboard.moves()}\n{newboard}\n')
+                continue
+            else:
+                path.append( (newboard, (r,c,sz)) )
+                lastmove = None
+                break
+        else:
+            lastboard, lastmove = path.pop()
+    return
+    
+if __name__ == '__main__':
+    ggboard = GobletGobblersBoard()
+    search(ggboard)
