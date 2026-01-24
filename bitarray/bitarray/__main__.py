@@ -51,14 +51,24 @@ class bitarray:
     
     def __str__(self):
         return str(tuple([self[i] for i in range(len(self))]))
+    def intvalue(self):
+        return self.bits
+
+    def hex(self):
+        return hex(self.bits)
+    
+    def bin(self):
+        return bin(self.bits)
 
 if __name__ == '__main__':
     a = bitarray()
     a[3] = 6
+    a[4] = 9
+    a[4] = 0xc
     a[9] = 2
     a[5] = 45
     print(a[1])
     print(a[3])
-    print(hex(a.bits))
-    
-    print(a)
+    print(a.hex())
+    for i in range(len(a)):
+        print(a[i])

@@ -112,19 +112,19 @@ class GobletGobblersBoard:
     
     def cell_view(self, r, c):
         bp = self.cell_top(r * 3 + c)
-        return '_.˚xoXO'[bp]
+        return '_,˚xoXO'[bp]
     
     def cell_top(self, ix):
         p = self.board[ix]
-        b = 0x20
-        for bpos in range(6,0,-1):
-            if (p & b) != 0 :
-                return bpos
-            b >>= 1
+        bit = 1<<5
+        for pos in range(6,0,-1):
+            if (p & bit) != 0 :
+                return pos
+            bit >>= 1
         return 0
         
     def place(self, r, c, size):
-        if ( self.board[r*3+c] >> ((size - 1) * 2) ) > 0 :
+        if size > 0 and size < 6 and ( self.board[r*3+c] >> ((size - 1) * 2) ) > 0 :
             return False #raise ValueError('incorrect placement.')
         if self.next_turn == 0 and self.blue[size - 1] > 0 :
             self.board[r*3+c] |= 1 << ((size - 1) * 2)
@@ -164,11 +164,12 @@ def search(ggboard):
             if not newboard.place(r, c, sz) :
                 continue
             if newboard.winner() > 0 :
-                print(f'winner {newboard.winner()} moves {newboard.moves()}\n{newboard}')
+                print(f'{newboard.board.hex()},{newboard.winner()},{newboard.moves()}\n{newboard}')
+                #print(f'winner {newboard.winner()} moves {newboard.moves()}\n{newboard}')
                 #if newboard.moves() > moves :
                 settled += 1
                 if settled % 10000 == 0 :
-                    sys.stderr.write(f'win:{newboard.winner},{newboard.board.hex()}\n')
+                    sys.stderr.write(f'winner {newboard.winner()} moves {newboard.moves()}\n{newboard}')
                 continue
             else:
                 path.append( (newboard, (r,c,sz)) )
