@@ -5,7 +5,8 @@ Created on 2026/01/23
 '''
 import sys
 from collections import deque
-from itertools import product
+#from itertools import product
+from sqlite3intset import SQLite3IntSet
 
 class bitarray:
     BITWIDTH = 6
@@ -152,7 +153,8 @@ class GobletGobblersBoard:
         return 0
     
     
-def search(ggboard):
+def search(ggboard, intset):
+    intset.clear()
     path = deque()
     path.append( [ggboard, 0] ) # board, search start move
     settled = 0
@@ -160,16 +162,19 @@ def search(ggboard):
         board, startmove = path[-1]
         for ix in range(startmove, 3*3*(4-1)) : 
             r, c, sz = ix//3//3, (ix//3)%3, (ix%3)+1
-            print(r,c,sz)
+            #print(r,c,sz)
             newboard = GobletGobblersBoard(board)
             if not newboard.place(r, c, sz) :
                 continue
             if newboard.winner() > 0 :
+                if newboard.board.intvalue() in intset :
+                    continue
                 print(f'{newboard.board.hex()},{newboard.winner()},{newboard.moves()}') #\n{newboard}')
+                intset.add(newboard.board.intvalue())
                 #print(f'winner {newboard.winner()} moves {newboard.moves()}\n{newboard}')
                 #if newboard.moves() > moves :
                 settled += 1
-                if settled % 100000 == 0 :
+                if settled % 10000 == 0 :
                     sys.stderr.write(f'winner {newboard.winner()} moves {newboard.moves()}\n{newboard}')
                 continue
             else:
@@ -182,4 +187,5 @@ def search(ggboard):
     
 if __name__ == '__main__':
     ggboard = GobletGobblersBoard()
-    search(ggboard)
+    with SQLite3IntSet("/Volumes/Media_SSD/intset.db") as intset:
+        search(ggboard,intset)
