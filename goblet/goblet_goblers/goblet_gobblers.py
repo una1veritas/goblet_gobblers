@@ -8,8 +8,8 @@ from collections import deque
 from itertools import product
 
 class bitarray:
-    UWIDTH = 6
-    UMASK = (1 << (UWIDTH - 1)) - 1
+    BITWIDTH = 6
+    BITMASK = (1 << (BITWIDTH - 1)) - 1
     
     def __init__(self):
         self.bits = 0
@@ -18,18 +18,18 @@ class bitarray:
         val = self.bits
         counter = 0
         while val > 0 :
-            val >>= self.UWIDTH
+            val >>= self.BITWIDTH
             counter += 1
         return counter
     
     def __getitem__(self, index):
         # supports single index or slice automatically because self._data does
-        return self.UMASK & (self.bits >> (self.UWIDTH * index))
+        return self.BITMASK & (self.bits >> (self.BITWIDTH * index))
     
     def set(self, ix, val):
-        val &= self.UMASK
-        self.bits &= ~(self.UMASK << (self.UWIDTH * ix))
-        self.bits |= (val << (self.UWIDTH * ix))
+        val &= self.BITMASK
+        self.bits &= ~(self.BITMASK << (self.BITWIDTH * ix))
+        self.bits |= (val << (self.BITWIDTH * ix))
         
     def __setitem__(self, index, value):
         # validate values before storing

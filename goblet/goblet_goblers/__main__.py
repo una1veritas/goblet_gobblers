@@ -8,10 +8,12 @@ from collections import deque
 from itertools import product
 
 class bitarray:
-    UWIDTH = 6
-    UMASK = (1 << (UWIDTH - 1)) - 1
+    BITWIDTH = 6
+    BITMASK = (1 << BITWIDTH) - 1
     
-    def __init__(self, value = None):
+    def __init__(self, width, value = None):
+        bitarray.BITWIDTH = width
+        bitarray.BITMASK = (1 << bitarray.BITWIDTH) - 1
         if value == None :
             self.bits = 0
         elif isinstance(value, bitarray) :
@@ -26,18 +28,18 @@ class bitarray:
         val = self.bits
         counter = 0
         while val > 0 :
-            val >>= self.UWIDTH
+            val >>= self.BITWIDTH
             counter += 1
         return counter
     
     def __getitem__(self, index):
         # supports single index or slice automatically because self._data does
-        return self.UMASK & (self.bits >> (self.UWIDTH * index))
+        return self.BITMASK & (self.bits >> (self.BITWIDTH * index))
     
     def set(self, ix, val):
-        val &= self.UMASK
-        self.bits &= ~(self.UMASK << (self.UWIDTH * ix))
-        self.bits |= (val << (self.UWIDTH * ix))
+        val &= self.BITMASK
+        self.bits &= ~(self.BITMASK << (self.BITWIDTH * ix))
+        self.bits |= (val << (self.BITWIDTH * ix))
         
     def __setitem__(self, index, value):
         # validate values before storing
@@ -73,13 +75,13 @@ class GobletGobblersBoard:
     
     def __init__(self, board = None):
         if board == None :
-            self.board = bitarray()
+            self.board = bitarray(6)
             self.next_turn = 0 #blue
             self.blue = [2, 2, 2]
             self.orange = [2, 2, 2]
             self.moves_count = 0
         elif isinstance(board, GobletGobblersBoard) :
-            self.board = bitarray(board.board)
+            self.board = bitarray(6, board.board)
             self.next_turn = board.next_turn
             self.blue = [e for e in board.blue]
             self.orange = [e for e in board.orange]
@@ -152,14 +154,13 @@ class GobletGobblersBoard:
     
 def search(ggboard):
     path = deque()
-    path.append( (ggboard, None) )
-    lastmove = None
+    path.append( [ggboard, 0] ) # board, search start move
     settled = 0
     while len(path) > 0 :
-        board = path[-1][0]
-        for r, c, sz in product(range(3), range(3), range(1, 4)) : 
-            if lastmove != None and lastmove >= (r, c, sz) :
-                continue
+        board, startmove = path[-1]
+        for ix in range(startmove, 3*3*(4-1)) : 
+            r, c, sz = ix//3//3, (ix//3)%3, (ix%3)+1
+            print(r,c,sz)
             newboard = GobletGobblersBoard(board)
             if not newboard.place(r, c, sz) :
                 continue
@@ -172,11 +173,11 @@ def search(ggboard):
                     sys.stderr.write(f'winner {newboard.winner()} moves {newboard.moves()}\n{newboard}')
                 continue
             else:
-                path.append( (newboard, (r,c,sz)) )
-                lastmove = None
+                path[-1][1] = ix + 1
+                path.append( [newboard, 0] )
                 break
         else:
-            lastboard, lastmove = path.pop()
+            path.pop()
     return
     
 if __name__ == '__main__':
