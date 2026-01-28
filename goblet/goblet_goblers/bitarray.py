@@ -14,6 +14,18 @@ class bitarray:
         bitarray.BITWIDTH = width
         bitarray.BITMASK = (1 << bitarray.BITWIDTH) - 1
     
+    ''' popcnt '''
+    @staticmethod
+    def bit1count(intval): 
+        BITS_COUNT_TABLE = [ 0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, ]
+        cnt = 0
+        while intval > 0 :
+            cnt += BITS_COUNT_TABLE[intval & 0x0f]
+            intval >> 4
+            cnt += BITS_COUNT_TABLE[intval & 0x0f]
+            intval >> 4
+        return cnt
+    
     def __init__(self, initval = 0):
         if isinstance(initval, bitarray) :
             self.bits = initval.bits
@@ -106,4 +118,6 @@ class bitarray:
     
     def bin(self):
         return bin(self.bits)
+        
+
         

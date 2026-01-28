@@ -12,6 +12,19 @@ from bitarray import bitarray
     
 class GobletGobblersBoard:
     # board : b12 .. b65 : 0b000000 goblets, 0b01 ... blue, 0b10 ... orange
+    @staticmethod
+    def gobletscount(barray):
+        bitarray.set_bitwidth(6):
+        bl_s = 0b000001
+        or_s = 0b000010
+        bl_mask = 0b010101
+        
+        bl_m = 0b000100
+        or_m = 0b001000
+        bl_l = 0b010000
+        or_l = 0b100000
+                
+        return (1,1,1,1,1,1)
     
     def __init__(self, board = None):
         bitarray.set_bitwidth(6)
