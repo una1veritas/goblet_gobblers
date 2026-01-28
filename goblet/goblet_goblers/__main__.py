@@ -7,86 +7,18 @@ import sys
 from collections import deque
 #from itertools import product
 from sqlite3intset import SQLite3IntSet
+from bitarray import bitarray
 
-class bitarray:
-    BITWIDTH = 6
-    BITMASK = (1 << BITWIDTH) - 1
-    
-    def __init__(self, width, value = None):
-        bitarray.BITWIDTH = width
-        bitarray.BITMASK = (1 << bitarray.BITWIDTH) - 1
-        if value == None :
-            self.bits = 0
-        elif isinstance(value, bitarray) :
-            self.bits = value.bits
-        elif isinstance(value, int) :
-            self.bits = value
-        else:
-            raise ValueError(f'Unexpected initializer {value} ({type(value)})')
-        
-    
-    def __len__(self):
-        val = self.bits
-        counter = 0
-        while val > 0 :
-            val >>= self.BITWIDTH
-            counter += 1
-        return counter
-    
-    def __getitem__(self, index):
-        # supports single index or slice automatically because self._data does
-        return self.BITMASK & (self.bits >> (self.BITWIDTH * index))
-    
-    def set(self, ix, val):
-        val &= self.BITMASK
-        self.bits &= ~(self.BITMASK << (self.BITWIDTH * ix))
-        self.bits |= (val << (self.BITWIDTH * ix))
-        
-    def __setitem__(self, index, value):
-        # validate values before storing
-        if isinstance(index, slice):
-            # allow assigning an iterable of ints for slices
-            if not all(isinstance(x, int) for x in value):
-                raise ValueError("slice assignment requires integers")
-            self.set(index, value)
-        else:
-            if not isinstance(value, int):
-                raise ValueError("only integers allowed")
-            self.set(index, value)
-    
-    def __repr__(self):
-        return 'bitarray(' + str(self)
-    
-    def __bin__(self):
-        return bin(self.bits)
-    
-    def __str__(self):
-        return str(tuple([self[i] for i in range(len(self))]))
-    
-    def intvalue(self):
-        return self.bits
-
-    def hex(self):
-        return hex(self.bits)
-    
-    def bin(self):
-        return bin(self.bits)
     
 class GobletGobblersBoard:
+    # board : b12 .. b65 : 0b000000 goblets, 0b01 ... blue, 0b10 ... orange
     
     def __init__(self, board = None):
+        bitarray.set_bitwidth(6)
         if board == None :
-            self.board = bitarray(6)
-            self.next_turn = 0 #blue
-            self.blue = [2, 2, 2]
-            self.orange = [2, 2, 2]
-            self.moves_count = 0
+            self.board = bitarray(0)
         elif isinstance(board, GobletGobblersBoard) :
-            self.board = bitarray(6, board.board)
-            self.next_turn = board.next_turn
-            self.blue = [e for e in board.blue]
-            self.orange = [e for e in board.orange]
-            self.moves_count = board.moves_count
+            self.board = bitarray(board.board)
         else:
             raise ValueError(f'{board} is not allowed as initializer ({type(board)})')
         return
@@ -104,15 +36,22 @@ class GobletGobblersBoard:
         out += '\')\n'
         return out
     
-    def moves(self):
-        return self.moves_count
+    def in_hands(self):
+        for ix in range(9):
+            
     
     def player_in_turn(self):
-        if self.next_turn == 0 :
-            return 'blue'
+        bgs = self.board[9]
+        bc = (bgs & 0x3) + (bgs>>2 & 0x3) + (bgs >> 4 & 0x3)
+        ogs = self.board[10]
+        oc = (ogs & 0x3) + (ogs>>2 & 0x3) + (ogs >> 4 & 0x3)
+        if bc == oc :
+            return 0 #blue 
+        elif bc > oc :
+            return 1 # orange 
         else:
-            return 'orange'
-    
+            raise ValueError('goblets in hand {bc}, {oc} is incorrect.')
+        
     def cell_view(self, r, c):
         bp = self.cell_top(r * 3 + c)
         return '_,˚xoXO'[bp]
@@ -126,11 +65,15 @@ class GobletGobblersBoard:
             bit >>= 1
         return 0
         
-    def place(self, r, c, size):
-        if size > 0 and size < 6 and ( self.board[r*3+c] >> ((size - 1) * 2) ) > 0 :
-            return False #raise ValueError('incorrect placement.')
-        if self.next_turn == 0 and self.blue[size - 1] > 0 :
-            self.board[r*3+c] |= 1 << ((size - 1) * 2)
+    def place(self, r, c, sz):
+        cellvalue = self.board[r*3+c]
+        if (cellvalue >> 2*(sz-1)) > 0 :
+            # already the goblet is placed which is bigger than or is the same size
+            return False
+        next_turn = self.player_in_turn()
+        if next_turn == 0 and self.inhand(next_turn, sz) > 0 :
+            self.board[r*3+c] |= 1 << ((sz - 1) * 2)
+            self.board[9] 
             self.next_turn = 1
             self.blue[size - 1] -= 1
             self.moves_count += 1
@@ -167,10 +110,10 @@ def search(ggboard, intset):
             if not newboard.place(r, c, sz) :
                 continue
             if newboard.winner() > 0 :
-                if newboard.board.intvalue() in intset :
+                if int(newboard.board) in intset :
                     continue
                 print(f'{newboard.board.hex()},{newboard.winner()},{newboard.moves()}') #\n{newboard}')
-                intset.add(newboard.board.intvalue())
+                intset.add(int(newboard.board))
                 #print(f'winner {newboard.winner()} moves {newboard.moves()}\n{newboard}')
                 #if newboard.moves() > moves :
                 settled += 1
