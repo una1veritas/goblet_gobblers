@@ -9,22 +9,12 @@ from collections import deque
 from sqlite3intset import SQLite3IntSet
 from bitarray import bitarray
 
-    
 class GobletGobblersBoard:
     # board : b12 .. b65 : 0b000000 goblets, 0b01 ... blue, 0b10 ... orange
-    @staticmethod
-    def gobletscount(barray):
-        bitarray.set_bitwidth(6):
-        bl_s = 0b000001
-        or_s = 0b000010
-        bl_mask = 0b010101
-        
-        bl_m = 0b000100
-        or_m = 0b001000
-        bl_l = 0b010000
-        or_l = 0b100000
-                
-        return (1,1,1,1,1,1)
+    @staticmethod 
+    def popcnt8(val):
+        pc = (0, 1, 1, 2, 1, 2, 2, 3)[val & 0x0f]
+        return pc + (0, 1, 1, 2, 1, 2, 2, 3)[val >> 4 & 0x0f]
     
     def __init__(self, board = None):
         bitarray.set_bitwidth(6)
@@ -49,21 +39,33 @@ class GobletGobblersBoard:
         out += '\')\n'
         return out
     
-    def in_hands(self):
-        for ix in range(9):
-            
+    def goblets_onboard(self):
+        ttally = [0]*6
+        for cx in range(9):
+            cbits = self.board[cx]
+            for bx in range(self.board.BITWIDTH) :
+                ttally[bx] += cbits & 1
+                cbits >>= 1
+        return ttally
+    
+    def goblets_inhand(self):
+        ttally = self.goblets_onboard()
+        for bx in range(self.board.BITWIDTH) :
+            ttally[bx] = 2 - ttally[bx]
+        return ttally
+    
+    def goblets_count(self):
+        total = 0
+        for cx in range(9):
+            total = self.popcnt8(self.board[cx])
+        return total
     
     def player_in_turn(self):
-        bgs = self.board[9]
-        bc = (bgs & 0x3) + (bgs>>2 & 0x3) + (bgs >> 4 & 0x3)
-        ogs = self.board[10]
-        oc = (ogs & 0x3) + (ogs>>2 & 0x3) + (ogs >> 4 & 0x3)
-        if bc == oc :
+        if (self.goblets_count() & 1) == 0 :
             return 0 #blue 
-        elif bc > oc :
-            return 1 # orange 
         else:
-            raise ValueError('goblets in hand {bc}, {oc} is incorrect.')
+            return 1 # orange 
+        #raise ValueError('goblets in hand {bc}, {oc} is incorrect.')
         
     def cell_view(self, r, c):
         bp = self.cell_top(r * 3 + c)
@@ -84,18 +86,12 @@ class GobletGobblersBoard:
             # already the goblet is placed which is bigger than or is the same size
             return False
         next_turn = self.player_in_turn()
-        if next_turn == 0 and self.inhand(next_turn, sz) > 0 :
+        print(f'r = {r}, c = {c}, sz = {sz}, next_turn = {next_turn}')
+        if next_turn == 0 and self.goblets_inhand()[(sz-1)*2 + next_turn] > 0 :
             self.board[r*3+c] |= 1 << ((sz - 1) * 2)
-            self.board[9] 
-            self.next_turn = 1
-            self.blue[size - 1] -= 1
-            self.moves_count += 1
             return True
-        elif self.next_turn == 1 and self.orange[size - 1] > 0 :
-            self.board[r*3+c] |= 1 << ((size - 1) * 2 + 1)
-            self.next_turn = 0
-            self.orange[size - 1] -= 1
-            self.moves_count += 1
+        elif next_turn == 1 and self.goblets_inhand()[(sz-1)*2 + next_turn] > 0 :
+            self.board[r*3+c] |= 1 << ((sz) * 2 + 1)
             return True
         return False
     
@@ -125,13 +121,13 @@ def search(ggboard, intset):
             if newboard.winner() > 0 :
                 if int(newboard.board) in intset :
                     continue
-                print(f'{newboard.board.hex()},{newboard.winner()},{newboard.moves()}') #\n{newboard}')
+                print(f'{newboard.board.hex()},{newboard.winner()}') #\n{newboard}')
                 intset.add(int(newboard.board))
                 #print(f'winner {newboard.winner()} moves {newboard.moves()}\n{newboard}')
                 #if newboard.moves() > moves :
                 settled += 1
-                if settled % 10000 == 0 :
-                    sys.stderr.write(f'winner {newboard.winner()} moves {newboard.moves()}\n{newboard}')
+                #if settled % 100 == 0 :
+                sys.stderr.write(f'winner {newboard.winner()} moves {newboard.moves()}\n{newboard}')
                 continue
             else:
                 path[-1][1] = ix + 1
@@ -139,6 +135,7 @@ def search(ggboard, intset):
                 break
         else:
             path.pop()
+        break
     return
     
 if __name__ == '__main__':
